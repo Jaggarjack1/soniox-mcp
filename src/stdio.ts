@@ -10,7 +10,8 @@ import { registerStatusTool, uploadEnabled } from "./transcription-jobs.js";
 
 async function main(): Promise<void> {
   const client = new SonioxClient(await tokenStoreFromEnv());
-  const server = createSonioxServer(client);
+  // Local server: the timing tools may also write their output to a file on this computer.
+  const server = createSonioxServer(client, { allowSave: true });
   // Write access is opt-in. The file tool is local-only: it reads files from this computer.
   const enabled = uploadEnabled();
   if (enabled) {

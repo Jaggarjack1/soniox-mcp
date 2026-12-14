@@ -16,6 +16,8 @@ Read-only, always available:
 | `soniox_list_transcripts` | List / full-text search transcripts with date, project, tag filters and paging |
 | `soniox_get_transcript` | Full transcript as speaker-labelled paragraphs with `[mm:ss]` timestamps, paged by characters, optional time window |
 | `soniox_search_in_transcript` | Find a phrase inside one transcript; returns timestamped hits with context |
+| `soniox_get_word_timings` | Every word with `start_ms` / `end_ms` and speaker, for word highlighting and captions that follow the speech |
+| `soniox_export_subtitles` | The transcript as an SRT or WebVTT file, with cues cut on word timings |
 
 Opt-in with `SONIOX_ENABLE_UPLOAD=1` (see [Transcribing files](#transcribing-files-local-server-opt-in) and
 [Transcribing from a link](#transcribing-from-a-link-local-and-remote-opt-in)):
@@ -184,6 +186,27 @@ or, for a file-only setup, `SONIOX_TOKEN_FILE=C:\path\to\soniox-auth.json`.
 If your machine runs antivirus/proxy TLS inspection, also set `NODE_EXTRA_CA_CERTS` there; the stdio
 child process does not inherit it automatically.
 
+## Word timings and subtitles
+
+`soniox_get_transcript` gives paragraphs to the whole second. For anything that has to sit on the speech,
+two tools work from Soniox's word-level data:
+
+- `soniox_get_word_timings` returns `{ text, start_ms, end_ms, speaker }` for every word, paged 800 words
+  at a time, with an optional time window. `response_format: "compact"` returns tab-separated rows at
+  about a third of the size.
+- `soniox_export_subtitles` returns SRT or WebVTT. A new cue starts at a speaker change, after a pause,
+  at the end of a sentence, or when the text would no longer fit `max_lines` × `max_chars_per_line`
+  (default 2 × 42; use about 2 × 20 for vertical video). Cues start on their first word and end on their
+  last; `end_padding_ms` lets them linger.
+
+On the local server both accept `save_to` (an absolute path ending in `.json` / `.tsv` / `.txt`, or
+`.srt` / `.vtt`), which writes the whole result to a file and returns only a summary. An existing file is
+only replaced with `overwrite: true`. The remote connector has no `save_to`.
+
+Precision: Soniox stores sub-word pieces, each stamped with a 60 ms slot. A word starts with its first
+piece and ends with its last, so times sit on a 60 ms grid and a one-syllable word can show as only 60 ms
+long. For a karaoke-style highlight, keep a word lit until the next word's `start_ms`.
+
 ## Transcribing files (local server, opt-in)
 
 Set `SONIOX_ENABLE_UPLOAD=1` in the stdio server's environment (the `.env` file or the `env` block of the
@@ -262,6 +285,7 @@ Connectors added in claude.ai also appear in the Claude desktop and mobile apps.
 npm run dev            # stdio server with tsx
 npm run dev:http       # http://127.0.0.1:3333/mcp (set MCP_AUTH_TOKEN to require a bearer)
 npm run build && npx tsx scripts/test-client.ts   # live smoke test against your account
+npx tsx scripts/test-timings.ts [transcript-id]   # word timings and subtitles, checked against the transcript text
 npx tsx scripts/test-upload.ts [file ...]         # upload tools: validation only, or really upload the given files
 npx tsx scripts/test-url-upload.ts [link ...]     # link tool: refusals only, or really transcribe the given links
 npx @modelcontextprotocol/inspector node dist/src/stdio.js
@@ -284,7 +308,9 @@ npx @modelcontextprotocol/inspector node dist/src/stdio.js
 
 - Never commit `soniox-auth.json` or `.env` (both gitignored).
 - The remote endpoint is only as secret as `MCP_AUTH_TOKEN`; rotate it by changing the Vercel env var and the connector header.
-- By default the tools are read-only. With `SONIOX_ENABLE_UPLOAD=1` the local server can also create
+- By default the tools only read from Soniox. On the local server, the two timing tools can write their
+  output to a file you name with `save_to` (subtitle, JSON and text file types only, no overwrite unless
+  asked). With `SONIOX_ENABLE_UPLOAD=1` the local server can also create
   transcripts from files you name; it accepts only audio/video file types, so it cannot be used to upload
   other files. The server never deletes, renames or shares transcripts.
 - With the same flag, `soniox_transcribe_url` makes the server fetch a link you give it. It only fetches
