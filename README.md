@@ -316,3 +316,8 @@ npx @modelcontextprotocol/inspector node dist/src/stdio.js
 - With the same flag, `soniox_transcribe_url` makes the server fetch a link you give it. It only fetches
   public `https` addresses and only passes on audio/video types, and the link is not logged or stored
   (job state keeps the host and file name).
+
+## Author
+
+Built by [Sašo Jakljevič](https://www.sasojakljevic.com), product designer in Ljubljana, Slovenia.
+How it was made: [Soniox MCP server case study](https://www.sasojakljevic.com/work/soniox-mcp).
